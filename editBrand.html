@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Modifier Marque</title>
+
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous">
+
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; }
+.card { background: white; border-radius: 10px; padding: 20px; max-width: 500px; margin: 0 auto 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+h2 { text-align: center; color: #007bff; margin-bottom: 20px; }
+label { font-weight: bold; display: block; margin: 10px 0 5px; }
+input[type="text"] { width: 100%; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+button { margin-top: 15px; padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; color: white; background-color: #28a745; font-size: 14px; width:100%; }
+button:hover { background-color: #218838; }
+#toastContainer { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 9999; }
+.toast { background-color: #28a745; color: white; padding: 12px 22px; border-radius: 6px; opacity: 0; transform: translateY(20px); animation: slideIn 0.4s forwards, fadeOut 0.4s 3.6s forwards; min-width: 200px; text-align: center; }
+.toast.error { background-color: #dc3545; }
+@keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeOut { to { opacity: 0; transform: translateY(20px); } }
+
+#updatedBrand {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 15px 20px;
+    max-width: 500px;
+    margin: 0 auto 20px;
+    display: none;
+}
+#updatedBrand h3 { margin-top: 0; font-size: 18px; }
+#updatedBrand p { margin: 5px 0; }
+
+.back-btn {
+    display: block;
+    background-color: #6c757d;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: center;
+    max-width: 500px;
+    margin: 0 auto;
+}
+.back-btn:hover { background-color: #5a6268; }
+</style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<div class="card">
+    <h2>Modifier Marque</h2>
+    <form id="editBrandForm">
+        <label for="name">Nom de la marque</label>
+        <input type="text" id="name" required>
+        <button type="submit">Enregistrer</button>
+    </form>
+</div>
+
+<div id="updatedBrand"></div>
+
+<button class="back-btn" onclick="window.location.href='index.html'">
+    <i class="fa-solid fa-arrow-left"></i> Retour à l'accueil
+</button>
+
+<script>
+const API_BRANDS = 'http://localhost:3000/api/brands';
+const form = document.getElementById('editBrandForm');
+const nameInput = document.getElementById('name');
+const updatedBrandDiv = document.getElementById('updatedBrand');
+
+function showToast(message, type='success') {
+    const container = document.getElementById("toastContainer");
+    const toast = document.createElement("div");
+    toast.className = 'toast';
+    if(type === 'error') toast.classList.add('error');
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+const params = new URLSearchParams(window.location.search);
+const brandId = params.get('id');
+
+if(!brandId) {
+    showToast('ID de marque manquant', 'error');
+}
+
+async function loadBrand() {
+    try {
+        const res = await fetch(`${API_BRANDS}/${brandId}`);
+        if(!res.ok) throw new Error('Marque non trouvée');
+        const brand = await res.json();
+        nameInput.value = brand.name;
+    } catch(err) {
+        console.error(err);
+        showToast('Erreur lors du chargement de la marque', 'error');
+    }
+}
+
+form.addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+        const res = await fetch(`${API_BRANDS}/${brandId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: nameInput.value })
+        });
+        const data = await res.json();
+        if(res.ok){
+            showToast('Marque mise à jour !');
+            updatedBrandDiv.style.display = 'block';
+            updatedBrandDiv.innerHTML = `
+                <h3>Marque mise à jour :</h3>
+                <p><strong>Nom :</strong> ${data.name}</p>
+                <p><strong>ID :</strong> ${data._id}</p>
+            `;
+        } else {
+            showToast(data.error || 'Erreur lors de la mise à jour', 'error');
+        }
+    } catch(err){
+        console.error(err);
+        showToast('Erreur serveur', 'error');
+    }
+});
+
+loadBrand();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Modifier Voiture</title>
+
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous">
+
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; }
+.card { background: white; border-radius: 10px; padding: 20px; max-width: 600px; margin: 0 auto 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+h2 { text-align: center; color: #007bff; margin-bottom: 20px; }
+label { font-weight: bold; display: block; margin: 10px 0 5px; }
+input, select { width: 100%; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+button { margin-top: 15px; padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; color: white; background-color: #28a745; font-size: 14px; width:100%; }
+button:hover { background-color: #218838; }
+
+#toastContainer { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 9999; }
+.toast { background-color: #28a745; color: white; padding: 12px 22px; border-radius: 6px; opacity: 0; transform: translateY(20px); animation: slideIn 0.4s forwards, fadeOut 0.4s 3.6s forwards; min-width: 200px; text-align: center; }
+.toast.error { background-color: #dc3545; }
+@keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeOut { to { opacity: 0; transform: translateY(20px); } }
+
+#updatedCar {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 15px 20px;
+    max-width: 600px;
+    margin: 0 auto 20px;
+    display: none;
+}
+#updatedCar h3 { margin-top: 0; font-size: 18px; }
+#updatedCar p { margin: 5px 0; }
+
+.back-btn {
+    display: block;
+    background-color: #6c757d;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: center;
+    max-width: 600px;
+    margin: 0 auto;
+}
+.back-btn:hover { background-color: #5a6268; }
+</style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<div class="card">
+    <h2>Modifier Voiture</h2>
+    <form id="editCarForm">
+        <label for="name">Nom</label>
+        <input type="text" id="name" required>
+
+        <label for="engine">Motorisation</label>
+        <input type="text" id="engine" required>
+
+        <label for="year">Année</label>
+        <input type="number" id="year" required min="1900">
+
+        <label for="price">Prix journalier (€)</label>
+        <input type="number" id="price" required min="0" step="0.01">
+
+        <label for="brand">Marque</label>
+        <select id="brand" required></select>
+
+        <button type="submit">Enregistrer</button>
+    </form>
+</div>
+
+<div id="updatedCar"></div>
+
+<button class="back-btn" onclick="window.location.href='index.html'">
+    <i class="fa-solid fa-arrow-left"></i> Retour à l'accueil
+</button>
+
+<script>
+const API_CARS = 'http://localhost:3000/api/cars';
+const API_BRANDS = 'http://localhost:3000/api/brands';
+
+const form = document.getElementById('editCarForm');
+const nameInput = document.getElementById('name');
+const engineInput = document.getElementById('engine');
+const yearInput = document.getElementById('year');
+const priceInput = document.getElementById('price');
+const brandSelect = document.getElementById('brand');
+const updatedCarDiv = document.getElementById('updatedCar');
+
+function showToast(message, type='success') {
+    const container = document.getElementById("toastContainer");
+    const toast = document.createElement("div");
+    toast.className = 'toast';
+    if(type === 'error') toast.classList.add('error');
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+const params = new URLSearchParams(window.location.search);
+const carId = params.get('id');
+
+if(!carId) showToast('ID voiture manquant', 'error');
+
+async function loadBrands() {
+    try {
+        const res = await fetch(API_BRANDS);
+        const brands = await res.json();
+        brandSelect.innerHTML = '';
+        brands.forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = b._id;
+            opt.textContent = b.name;
+            brandSelect.appendChild(opt);
+        });
+    } catch(err) {
+        console.error(err);
+        showToast('Erreur lors du chargement des marques', 'error');
+    }
+}
+
+async function loadCar() {
+    try {
+        const res = await fetch(`${API_CARS}/${carId}`);
+        if(!res.ok) throw new Error('Voiture non trouvée');
+        const car = await res.json();
+        nameInput.value = car.name;
+        engineInput.value = car.engine;
+        yearInput.value = car.year;
+        priceInput.value = car.price;
+        if(car.brand) brandSelect.value = car.brand._id;
+    } catch(err) {
+        console.error(err);
+        showToast('Erreur lors du chargement de la voiture', 'error');
+    }
+}
+
+form.addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+        const data = {
+            name: nameInput.value.trim(),
+            engine: engineInput.value.trim(),
+            year: Number(yearInput.value),
+            price: Number(priceInput.value),
+            brand: brandSelect.value
+        };
+        const res = await fetch(`${API_CARS}/${carId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if(res.ok){
+            showToast('Voiture mise à jour !');
+            updatedCarDiv.style.display = 'block';
+            updatedCarDiv.innerHTML = `
+                <h3>Voiture mise à jour :</h3>
+                <p><strong>Nom :</strong> ${result.name}</p>
+                <p><strong>Motorisation :</strong> ${result.engine}</p>
+                <p><strong>Année :</strong> ${result.year}</p>
+                <p><strong>Prix journalier :</strong> ${result.price} €</p>
+                <p><strong>Marque :</strong> ${result.brand?.name || 'Non définie'}</p>
+                <p><strong>ID :</strong> ${result._id}</p>
+            `;
+        } else {
+            showToast(result.error || 'Erreur lors de la mise à jour', 'error');
+        }
+    } catch(err){
+        console.error(err);
+        showToast('Erreur serveur', 'error');
+    }
+});
+
+loadBrands().then(loadCar);
+</script>
+
+</body>
+</html>

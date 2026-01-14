@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard Car Rental</title>
+
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous">
+
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f7f6;
+    margin: 0;
+    padding: 20px;
+}
+h1 { color: #333; text-align: center; margin-bottom: 25px; }
+
+.btn {
+    padding: 6px 12px; border-radius: 5px; border: none; cursor: pointer; font-size: 14px;
+    margin-right: 5px; margin-bottom: 5px;
+}
+.btn.create { background-color: #28a745; color: white; }
+.btn.create:hover { background-color: #218838; }
+
+.brand-card {
+    background: white; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+    padding: 20px; margin-bottom: 25px;
+}
+.brand-header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    font-size: 18px; font-weight: 600;
+}
+.car-list { list-style: none; padding-left: 20px; margin: 0; }
+.car-list li {
+    padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px;
+    margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    transition: background 0.2s;
+}
+.car-list li.reserved { background: #ffe6e6; }
+.car-name { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+
+.badge-status {
+    font-size: 12px; padding: 2px 6px; border-radius: 4px; font-weight: bold;
+}
+.badge-reserved { background: #dc3545; color: white; }
+.badge-available { background: #28a745; color: white; }
+
+.car-buttons button { margin-left: 5px; }
+.reserve-checkbox { cursor: pointer; transform: scale(1.2); }
+
+#toastContainer {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 9999;
+}
+.toast {
+    background-color: #28a745; color: white; padding: 12px 22px; border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 14px; opacity: 0;
+    transform: translateY(20px); animation: slideIn 0.4s forwards, fadeOut 0.4s 3.6s forwards;
+    min-width: 200px; text-align: center;
+}
+.toast.error { background-color: #dc3545; }
+@keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeOut { to { opacity: 0; transform: translateY(20px); } }
+</style>
+</head>
+<body>
+
+<h1>Dashboard Car Rental</h1>
+
+<div class="section-header">
+    <h2>Voitures triées par marques</h2>
+    <div>
+        <button class="btn" style="background-color:#007bff; color:white;" onclick="window.location.href='getBrands.html'">
+            <i class="fa-solid fa-building"></i> Liste des marques
+        </button>
+        <button class="btn" style="background-color:#17a2b8; color:white;" onclick="window.location.href='getCars.html'">
+            <i class="fa-solid fa-car"></i> Liste des voitures
+        </button>
+
+        <button class="btn create" onclick="window.location.href='createBrand.html'">
+            <i class="fa-solid fa-plus"></i> Créer une marque
+        </button>
+        <button class="btn create" onclick="window.location.href='createCar.html'">
+            <i class="fa-solid fa-plus"></i> Créer une voiture
+        </button>
+    </div>
+</div>
+
+<div id="dashboardContainer"></div>
+<div id="toastContainer"></div>
+
+<script>
+const API_BRANDS = 'http://localhost:3000/api/brands';
+const API_CARS = 'http://localhost:3000/api/cars';
+
+function showToast(message, type='success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    if(type==='error') toast.classList.add('error');
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+let carsData = [];
+
+async function loadDashboard() {
+    try {
+        const resBrands = await fetch(API_BRANDS);
+        const brands = await resBrands.json();
+
+        const resCars = await fetch(API_CARS);
+        carsData = await resCars.json();
+
+        const container = document.getElementById('dashboardContainer');
+        container.innerHTML = '';
+
+        brands.forEach(b => {
+            const brandDiv = document.createElement('div');
+            brandDiv.className = 'brand-card';
+
+            const brandHeader = document.createElement('div');
+            brandHeader.className = 'brand-header';
+            brandHeader.innerHTML = `
+                <span>${b.name}</span>
+                <div>
+                    <button class="btn edit" onclick="editBrand('${b._id}')"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn delete" onclick="deleteBrand('${b._id}')"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `;
+            brandDiv.appendChild(brandHeader);
+
+            const carList = document.createElement('ul');
+            carList.className = 'car-list';
+
+            carsData.filter(c => c.brand && c.brand._id === b._id).forEach(c => {
+                const li = document.createElement('li');
+                li.classList.toggle('reserved', c.reserved);
+
+                const checkboxId = `reserve-${c._id}`;
+                li.innerHTML = `
+                    <span class="car-name">
+                        <input type="checkbox" id="${checkboxId}" class="reserve-checkbox" ${c.reserved ? 'checked' : ''} title="Cocher pour réserver / décocher pour rendre disponible">
+                        <label for="${checkboxId}">${c.name} - ${c.engine} - ${c.year} - ${c.price}€/jour</label>
+                        <span class="badge-status ${c.reserved ? 'badge-reserved' : 'badge-available'}">
+                            ${c.reserved ? 'Réservée' : 'Disponible'}
+                        </span>
+                    </span>
+                    <div class="car-buttons">
+                        <button class="btn edit" onclick="editCar('${c._id}')"><i class="fa-solid fa-pen"></i></button>
+                        <button class="btn delete" onclick="deleteCar('${c._id}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                `;
+
+                carList.appendChild(li);
+
+                li.querySelector('input[type="checkbox"]').addEventListener('change', async function() {
+                    const prevState = c.reserved;
+                    try {
+                        const res = await fetch(`${API_CARS}/${c._id}/reserve`, { method: 'PATCH' });
+                        if(!res.ok) throw new Error('Impossible de modifier le statut réservé');
+
+                        c.reserved = !prevState;
+                        li.classList.toggle('reserved', c.reserved);
+
+                        const badge = li.querySelector('.badge-status');
+                        badge.textContent = c.reserved ? 'Réservée' : 'Disponible';
+                        badge.className = 'badge-status ' + (c.reserved ? 'badge-reserved' : 'badge-available');
+
+                        showToast(`Voiture ${c.reserved ? 'réservée' : 'disponible'} !`);
+                    } catch(err) {
+                        console.error(err);
+                        this.checked = prevState;
+                        showToast('Erreur lors de la mise à jour du statut réservé', 'error');
+                    }
+                });
+            });
+
+            if(carList.children.length === 0) {
+                const li = document.createElement('li');
+                li.textContent = "Aucune voiture associée.";
+                carList.appendChild(li);
+            }
+
+            brandDiv.appendChild(carList);
+            container.appendChild(brandDiv);
+        });
+
+    } catch(err) {
+        console.error(err);
+        showToast('Erreur lors du chargement du dashboard.', 'error');
+    }
+}
+
+function editBrand(id) { window.location.href = `editBrand.html?id=${id}`; }
+function editCar(id) { window.location.href = `editCar.html?id=${id}`; }
+
+async function deleteBrand(id) {
+    if(confirm('Voulez-vous vraiment supprimer cette marque ?')) {
+        try {
+            const res = await fetch(`${API_BRANDS}/${id}`, { method: 'DELETE' });
+            if(res.ok) { showToast('Marque supprimée !'); loadDashboard(); }
+            else showToast('Impossible de supprimer la marque.', 'error');
+        } catch(err) { console.error(err); showToast('Erreur lors de la suppression.', 'error'); }
+    }
+}
+
+async function deleteCar(id) {
+    if(confirm('Voulez-vous vraiment supprimer cette voiture ?')) {
+        try {
+            const res = await fetch(`${API_CARS}/${id}`, { method: 'DELETE' });
+            if(res.ok) { showToast('Voiture supprimée !'); loadDashboard(); }
+            else showToast('Impossible de supprimer la voiture.', 'error');
+        } catch(err) { console.error(err); showToast('Erreur lors de la suppression.', 'error'); }
+    }
+}
+
+loadDashboard();
+</script>
+
+</body>
+</html>

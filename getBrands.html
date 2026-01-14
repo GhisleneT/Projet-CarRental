@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Liste des marques</title>
+
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous">
+
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f7f6;
+    margin: 0; padding: 20px;
+}
+h2 { color: #333; margin-bottom: 20px; }
+
+.card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+    padding: 20px;
+    margin-bottom: 15px;
+}
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.btn {
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+}
+.btn.edit { background-color: #ffc107; color: #212529; margin-right: 5px; }
+.btn.edit:hover { background-color: #e0a800; }
+.btn.delete { background-color: #dc3545; color: white; }
+.btn.delete:hover { background-color: #c82333; }
+.btn.create { background-color: #28a745; color: white; margin-bottom: 15px; }
+.btn.create:hover { background-color: #218838; }
+.btn.back { background-color: #6c757d; color: white; margin-bottom: 15px; }
+.btn.back:hover { background-color: #5a6268; }
+
+#toastContainer {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    z-index: 9999;
+}
+.toast {
+    background-color: #28a745;
+    color: white;
+    padding: 12px 22px;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    font-size: 14px;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: slideIn 0.4s forwards, fadeOut 0.4s 3.6s forwards;
+    min-width: 200px;
+    text-align: center;
+}
+.toast.error { background-color: #dc3545; }
+.toast.warning { background-color: #ffc107; color: #212529; }
+
+@keyframes slideIn {
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeOut {
+    to { opacity: 0; transform: translateY(20px); }
+}
+</style>
+</head>
+
+<body>
+
+<h2>Marques</h2>
+
+<button class="btn back" onclick="window.location.href='index.html'">
+    <i class="fa-solid fa-arrow-left"></i> Retour à l'accueil
+</button>
+
+<button class="btn create" onclick="window.location.href='createBrand.html'">
+    <i class="fa-solid fa-plus"></i> Créer une marque
+</button>
+
+<div id="brandsContainer"></div>
+<div id="toastContainer"></div>
+
+<script>
+const API_BRANDS = 'http://localhost:3000/api/brands';
+const container = document.getElementById('brandsContainer');
+let brandToDelete = null;
+
+function showToast(message, type='success') {
+    const containerToast = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    if(type !== 'success') toast.classList.add(type);
+    toast.textContent = message;
+    containerToast.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+async function loadBrands() {
+    try {
+        const res = await fetch(API_BRANDS);
+        const brands = await res.json();
+        container.innerHTML = '';
+
+        brands.forEach(b => {
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.innerHTML = `
+                <div class="card-header">
+                    <span>${b.name}</span>
+                    <div>
+                        <button class="btn edit" onclick="editBrand('${b._id}')">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button class="btn delete" onclick="askDelete('${b._id}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    } catch {
+        showToast('Erreur lors du chargement des marques.', 'error');
+    }
+}
+
+function editBrand(id) {
+    window.location.href = `editBrand.html?id=${id}`;
+}
+
+function askDelete(id) {
+    brandToDelete = id;
+    showToast('Cliquez à nouveau sur supprimer pour confirmer', 'warning');
+}
+
+async function confirmDelete(id) {
+    try {
+        const res = await fetch(`${API_BRANDS}/${id}`, { method: 'DELETE' });
+        if(res.ok) {
+            showToast('Marque supprimée avec succès !');
+            loadBrands();
+        } else {
+            showToast('Impossible de supprimer la marque.', 'error');
+        }
+    } catch {
+        showToast('Erreur lors de la suppression.', 'error');
+    }
+}
+
+container.addEventListener('click', e => {
+    if(e.target.closest('.btn.delete')) {
+        const id = brandToDelete;
+        if(id) confirmDelete(id);
+        brandToDelete = null;
+    }
+});
+
+loadBrands();
+</script>
+
+</body>
+</html>

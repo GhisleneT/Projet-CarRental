@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Créer une marque</title>
+
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous">
+
+<style>
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f4f7f6;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.card {
+    background-color: white;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.1);
+    padding: 30px 40px;
+    width: 400px;
+    text-align: center;
+    margin-bottom: 20px;
+}
+h2 { color: #333; margin-bottom: 25px; font-weight: 600; }
+.form-group { margin-bottom: 20px; text-align: left; }
+label { display: block; margin-bottom: 6px; font-weight: 500; color: #555; }
+input[type="text"] {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+input:focus { border-color: #007bff; outline: none; }
+.submit-btn, .back-btn {
+    background-color: #007bff; color: white; border: none;
+    border-radius: 6px; padding: 10px 18px; cursor: pointer; font-size: 15px; width: 100%;
+}
+.submit-btn:hover, .back-btn:hover { background-color: #0056b3; }
+#toastContainer { position: fixed; bottom: 30px; left: 50%;
+    transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+    gap: 10px; z-index: 9999;
+}
+.toast { background-color: #28a745; color: white; padding: 12px 22px;
+    border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    font-size: 14px; opacity: 0; transform: translateY(20px);
+    animation: slideIn 0.4s forwards, fadeOut 0.4s 3.6s forwards; min-width: 200px;
+    text-align: center;
+}
+.toast.error { background-color: #dc3545; }
+@keyframes slideIn { to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeOut { to { opacity: 0; transform: translateY(20px); } }
+
+#createdBrand {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 15px 20px;
+    width: 400px;
+    text-align: left;
+}
+#createdBrand h3 { margin-top: 0; font-size: 18px; }
+#createdBrand p { margin: 5px 0; }
+</style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<div class="card">
+    <h2>Créer une marque</h2>
+    <form id="createBrandForm">
+        <div class="form-group">
+            <label for="name">Nom de la marque</label>
+            <input type="text" id="name" required placeholder="Ex: Toyota">
+        </div>
+
+        <button type="submit" class="submit-btn">
+            <i class="fa-solid fa-plus"></i> Créer
+        </button>
+    </form>
+</div>
+
+<div id="createdBrand" style="display:none;"></div>
+
+<button class="back-btn" onclick="window.location.href='index.html'">
+    <i class="fa-solid fa-arrow-left"></i> Retour à l'accueil
+</button>
+
+<script>
+const API_BRANDS = 'http://localhost:3000/api/brands';
+const form = document.getElementById('createBrandForm');
+const createdBrandDiv = document.getElementById('createdBrand');
+
+function showToast(message, type='success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    if(type==='error') toast.classList.add('error');
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim();
+    if(!name){
+        showToast('Veuillez saisir un nom.', 'error');
+        return;
+    }
+
+    try {
+        const res = await fetch(API_BRANDS, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({name})
+        });
+        const brand = await res.json();
+
+        if(res.ok){
+            showToast('Marque créée avec succès !');
+
+            createdBrandDiv.style.display = 'block';
+            createdBrandDiv.innerHTML = `
+                <h3>Marque créée :</h3>
+                <p><strong>Nom :</strong> ${brand.name}</p>
+                <p><strong>ID :</strong> ${brand._id}</p>
+            `;
+        } else {
+            showToast('Erreur : ' + (brand.error || 'Impossible de créer la marque.'), 'error');
+        }
+    } catch(err){
+        console.error(err);
+        showToast('Erreur lors de la communication avec le serveur.', 'error');
+    }
+});
+</script>
+
+</body>
+</html>
